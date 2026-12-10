@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Search params for `/convert`.
- * `overwrite` / `copy` use the copy pipeline; `convert` selects remux.
+ * Default is `overwrite` (edit in place). `copy` writes a sibling folder; `convert` remuxes.
  */
 export type ConvertSearch = {
   mode: MediaJobMode;
@@ -24,7 +24,7 @@ function parseMediaJobMode(raw: unknown): MediaJobMode {
   if (raw === 'convert' || raw === 'overwrite' || raw === 'copy') {
     return raw;
   }
-  return 'copy';
+  return 'overwrite';
 }
 
 export const Route = createFileRoute('/convert')({
