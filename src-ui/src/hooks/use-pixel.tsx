@@ -663,6 +663,7 @@ function usePixelProviderValue() {
       options: { writeMode?: FixDatesWriteMode } = {},
     ) => {
       if (paths.length === 0) return;
+      clearLogs();
       setActiveOperation('fix-dates');
       const args = ['fix-dates', ...paths, '--jsonl'];
       if (options.writeMode === 'overwrite') {
@@ -672,7 +673,7 @@ function usePixelProviderValue() {
         onFinish: () => setActiveOperation(null),
       });
     },
-    [execute],
+    [clearLogs, execute],
   );
 
   const fixDatesInTerminal = useCallback(

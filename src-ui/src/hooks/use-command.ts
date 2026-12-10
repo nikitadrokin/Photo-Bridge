@@ -138,16 +138,20 @@ export function useCommand({ sidecar }: UseCommandOptions): UseCommandResult {
           const rest = stdoutBufferRef.current;
           stdoutBufferRef.current = '';
           if (rest.trim().length > 0) {
-            const parsed = parseLineFromCLI(rest);
-            if (parsed.tag === 'ui') {
-              addActivity(parsed.event);
-            } else if (parsed.tag === 'legacy') {
-              addLog({
-                type: parsed.log.type,
-                message: parsed.log.message,
-              });
-            } else if (parsed.text.length > 0) {
-              addLog({ type: 'log', message: parsed.text });
+            // Sidecar may leave multiple final lines without a trailing newline.
+            for (const line of rest.split('\n')) {
+              if (line.trim().length === 0) continue;
+              const parsed = parseLineFromCLI(line);
+              if (parsed.tag === 'ui') {
+                addActivity(parsed.event);
+              } else if (parsed.tag === 'legacy') {
+                addLog({
+                  type: parsed.log.type,
+                  message: parsed.log.message,
+                });
+              } else if (parsed.text.length > 0) {
+                addLog({ type: 'log', message: parsed.text });
+              }
             }
           }
           if (!isJsonl) {

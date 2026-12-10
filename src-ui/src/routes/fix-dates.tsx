@@ -3,25 +3,30 @@ import { IconClock, IconFolder, IconLoader2, IconX } from '@tabler/icons-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import ActivityFeed from '@/components/activity-feed';
+import FixDatesStatsPanel from '@/components/activity-stats/fix-dates-panel';
+import SelectFiles from '@/components/select-files';
 import { Button } from '@/components/ui/button';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
+import { ChoiceCardRadioGroup } from '@/components/ui/choice-card';
+import SplitColumn from '@/components/ui/split-column';
 import { useDragDrop } from '@/hooks/use-drag-drop';
 import { type FixDatesWriteMode, usePixel } from '@/hooks/use-pixel';
 import { ALL_EXTENSIONS } from '@/lib/constants';
 import { findDirectoryPath, useSelectedDirectory } from '@/lib/path';
+import { cn } from '@/lib/utils';
 import { useMediaStore } from '@/stores/media-store';
-import SplitColumn from '@/components/ui/split-column';
-import SelectFiles from '@/components/select-files';
+
+const WRITE_MODE_OPTIONS = [
+  {
+    value: 'overwrite' as const,
+    title: 'Overwrite selected folder',
+    description: 'Replace originals in place with repaired date metadata.',
+  },
+  {
+    value: 'copy-directory' as const,
+    title: 'Write to sibling folder',
+    description: 'Copy files into a _FixedDates folder and write metadata there.',
+  },
+];
 
 export const Route = createFileRoute('/fix-dates')({
   staticData: {
@@ -44,8 +49,18 @@ function FixDatesPage() {
     useState<FixDatesWriteMode>('copy-directory');
 
   const selectedDirectory = useSelectedDirectory(selectedPaths);
-  const isCopyMode = writeMode === 'copy-directory';
   const isBusy = pixel.isRunning && pixel.activeOperation === 'fix-dates';
+  const modeLocked = pixel.isRunning;
+
+  const jobInFocus = useMemo(() => {
+    if (isBusy) return true;
+    return pixel.activityEvents.some(
+      (event) =>
+        event.kind === 'session' &&
+        event.phase === 'end' &&
+        event.command === 'fix-dates',
+    );
+  }, [isBusy, pixel.activityEvents]);
 
   const selectFolder = useCallback(async () => {
     const selected = await open({
@@ -79,13 +94,6 @@ function FixDatesPage() {
     },
   });
 
-  const modeDescription = useMemo(() => {
-    if (isCopyMode) {
-      return 'Creates a sibling _FixedDates folder and writes metadata into the copied files.';
-    }
-    return 'Writes metadata directly into the selected folder.';
-  }, [isCopyMode]);
-
   if (!selectedDirectory) {
     return (
       <SelectFiles
@@ -102,79 +110,74 @@ function FixDatesPage() {
 
   return (
     <SplitColumn>
-      <div className="flex flex-col gap-6">
-        <>
-          <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 shrink-0">
-                <IconFolder size={16} className="text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">
-                  {basenameOf(selectedDirectory)}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {selectedDirectory}
-                </p>
-              </div>
+      <div
+        className={cn(
+          'flex flex-col gap-4',
+          jobInFocus &&
+            '@min-[64rem]/split:col-span-2 @min-[64rem]/split:max-w-xl',
+        )}
+      >
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <IconFolder size={16} className="text-primary" />
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearSelection}
-              className="text-muted-foreground hover:text-destructive shrink-0 h-8 w-8 p-0"
-              aria-label="Clear selection"
-            >
-              <IconX size={16} />
-            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">
+                {basenameOf(selectedDirectory)}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {selectedDirectory}
+              </p>
+            </div>
           </div>
-
-          <FieldSet className="rounded-lg border bg-card p-3 gap-3">
-            <FieldLegend variant="label">Write mode</FieldLegend>
-            <FieldLabel
-              htmlFor="fix-dates-overwrite-original"
-              className="w-full"
-            >
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle className="text-sm">
-                    Overwrite selected folder
-                  </FieldTitle>
-                  <FieldDescription className="text-xs">
-                    {modeDescription}
-                  </FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="fix-dates-overwrite-original"
-                  checked={!isCopyMode}
-                  onCheckedChange={(checked) =>
-                    setWriteMode(checked ? 'overwrite' : 'copy-directory')
-                  }
-                  disabled={pixel.isRunning}
-                />
-              </Field>
-            </FieldLabel>
-          </FieldSet>
-
           <Button
-            type="button"
-            className="gap-2 w-fit"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              clearSelection();
+              pixel.clearLogs();
+            }}
+            className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+            aria-label="Clear selection"
             disabled={pixel.isRunning}
-            onClick={runFixDates}
           >
-            {isBusy ? (
-              <IconLoader2 size={18} className="animate-spin" />
-            ) : (
-              <IconClock size={18} />
-            )}
-            {isBusy ? 'Fixing dates...' : 'Fix Dates'}
+            <IconX size={16} />
           </Button>
-        </>
+        </div>
+
+        <ChoiceCardRadioGroup
+          legend="Write mode"
+          value={writeMode}
+          onValueChange={setWriteMode}
+          options={WRITE_MODE_OPTIONS}
+          name="fix-dates-write-mode"
+          disabled={modeLocked}
+          className={modeLocked ? 'pointer-events-none opacity-50' : undefined}
+        />
+
+        <Button
+          type="button"
+          className="w-fit gap-2"
+          disabled={pixel.isRunning}
+          onClick={runFixDates}
+        >
+          {isBusy ? (
+            <IconLoader2 size={18} className="animate-spin" />
+          ) : (
+            <IconClock size={18} />
+          )}
+          {isBusy ? 'Fixing dates…' : 'Fix Dates'}
+        </Button>
+
+        {jobInFocus ? <FixDatesStatsPanel /> : null}
       </div>
 
-      <div className="flex min-h-0 flex-col gap-4">
-        <ActivityFeed emptyMessage="Fix activity will appear here…" />
-      </div>
+      {!jobInFocus ? (
+        <div className="flex min-h-0 flex-col gap-4">
+          <FixDatesStatsPanel />
+        </div>
+      ) : null}
     </SplitColumn>
   );
 }

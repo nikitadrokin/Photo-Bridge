@@ -1,12 +1,16 @@
+import { writeSync } from 'node:fs';
 import kleur from 'kleur';
 import type { EventV1 } from '../../types/protocol.js';
 
 /**
  * Writes one versioned event as a single stdout line.
  * Use only in JSONL runs; human mode should use {@link textLog} instead.
+ *
+ * Uses writeSync(1) so Tauri's piped sidecar stdout is not block-buffered —
+ * otherwise the UI can sit on a fake preparing state until the process exits.
  */
 export function writeJsonlEvent(event: EventV1): void {
-  console.log(JSON.stringify(event));
+  writeSync(1, `${JSON.stringify(event)}\n`);
 }
 
 /** Styled, human-readable lines on stdout. */

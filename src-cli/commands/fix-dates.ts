@@ -370,9 +370,93 @@ export const fixDates = new Command()
           process.exit(1);
         }
 
+        // Count from the source first so the UI can show a session/progress
+        // strip before any slow sibling-folder copy begins.
+        let sourceTotal = 0;
+        let sourceVideos = 0;
+        let sourceImages = 0;
+        let sourceAudio = 0;
+        for (const entry of existingPaths) {
+          if (entry.stat.isDirectory()) {
+            const collected = await collectMediaFiles(entry.path);
+            sourceVideos += collected.videos.length;
+            sourceImages += collected.images.length;
+            sourceAudio += collected.audio.length;
+          } else if (entry.stat.isFile()) {
+            const ext = path.extname(entry.path).toLowerCase().slice(1);
+            if (VIDEO_EXTENSIONS.has(ext)) sourceVideos += 1;
+            else if (IMAGE_EXTENSIONS.has(ext)) sourceImages += 1;
+            else if (AUDIO_ONLY_EXTENSIONS.has(ext)) sourceAudio += 1;
+          }
+        }
+        sourceTotal = sourceVideos + sourceImages + sourceAudio;
+        if (sourceTotal === 0) {
+          output.error('No media files found.', 'no_media_files');
+          process.exit(1);
+        }
+
+        const hasDirectory = existingPaths.some((entry) =>
+          entry.stat.isDirectory(),
+        );
+        const sourceOutputDir = opts.overwriteOriginal
+          ? existingPaths.find((entry) => entry.stat.isDirectory())?.path
+          : undefined;
+        const layout =
+          hasDirectory && (opts.overwriteOriginal ? sourceOutputDir != null : true)
+            ? 'directory'
+            : 'files';
+
+        output.event({
+          v: 1,
+          kind: 'session',
+          phase: 'start',
+          command: 'fix-dates',
+          layout,
+          outputDir: sourceOutputDir,
+          total: sourceTotal,
+        });
+        output.event({
+          v: 1,
+          kind: 'progress',
+          done: 0,
+          total: sourceTotal,
+        });
+
+        if (!output.jsonl) {
+          output.blankLine();
+          output.info('Source');
+          output.indentedMuted(`${existingPaths.length} path(s)`);
+          output.info('Destination');
+          output.indentedMuted(
+            opts.overwriteOriginal
+              ? 'In-place (input files updated)'
+              : 'Sibling _FixedDates folder(s)',
+          );
+          output.info('Mode');
+          output.indentedMuted(
+            'Restore file dates from embedded EXIF/QuickTime tags',
+          );
+          output.blankLine();
+          output.info('Files');
+          output.indentedMuted(
+            `${sourceTotal} total (${sourceVideos} video(s), ${sourceImages} photo(s), ${sourceAudio} audio)`,
+          );
+          output.blankLine();
+        }
+
+        await validateTools();
+
         const working = opts.overwriteOriginal
           ? { paths: existingPaths, copiedDirectories: [] }
           : await prepareCopiedWorkingPaths(existingPaths);
+
+        if (!output.jsonl) {
+          for (const copied of working.copiedDirectories) {
+            output.indentedMuted(
+              `${copied.sourcePath} -> ${copied.destinationPath}`,
+            );
+          }
+        }
 
         const videos: string[] = [];
         const images: string[] = [];
@@ -398,102 +482,133 @@ export const fixDates = new Command()
           process.exit(1);
         }
 
-        if (output.jsonl) {
-          output.log(
-            `Fixing ${totalFiles} file(s) (${videos.length} video(s), ${images.length} photo(s), ${audio.length} audio)`,
-          );
-        } else {
-          output.blankLine();
-          output.info('Source');
-          output.indentedMuted(`${existingPaths.length} path(s)`);
-          output.info('Destination');
-          output.indentedMuted(
-            opts.overwriteOriginal
-              ? 'In-place (input files updated)'
-              : 'Sibling _FixedDates folder(s)',
-          );
-          for (const copied of working.copiedDirectories) {
-            output.indentedMuted(
-              `${copied.sourcePath} -> ${copied.destinationPath}`,
-            );
-          }
-          output.info('Mode');
-          output.indentedMuted(
-            'Restore file dates from embedded EXIF/QuickTime tags',
-          );
-          output.blankLine();
-          output.info('Files');
-          output.indentedMuted(
-            `${totalFiles} total (${videos.length} video(s), ${images.length} photo(s), ${audio.length} audio)`,
-          );
-          output.blankLine();
-        }
+        const outputDir = opts.overwriteOriginal
+          ? sourceOutputDir
+          : working.copiedDirectories[0]?.destinationPath;
 
-        await validateTools();
-
-        const logOk = (msg: string) =>
-          output.jsonl ? output.log(msg) : output.muted(msg);
-        const logFixed = (msg: string) =>
-          output.jsonl ? output.success(msg) : output.muted(msg);
+        const logOk = (msg: string) => {
+          if (!output.jsonl) output.muted(msg);
+        };
+        const logFixed = (msg: string) => {
+          if (!output.jsonl) output.muted(msg);
+        };
 
         let fixed = 0;
         let ok = 0;
         let failed = 0;
+        let done = 0;
 
-        const tally = (r: ProcessResult) => {
-          if (r === 'fixed') fixed++;
-          else if (r === 'ok') ok++;
-          else failed++;
+        const emitFileProgress = (
+          file: string,
+          media: 'image' | 'video',
+          status: 'done' | 'skipped' | 'failed',
+        ) => {
+          done += 1;
+          const ext = path.extname(file).toLowerCase().slice(1);
+          output.event({
+            v: 1,
+            kind: 'file',
+            status,
+            media,
+            extIn: ext,
+            extOut: ext,
+            name: path.basename(file),
+          });
+          output.event({
+            v: 1,
+            kind: 'progress',
+            done,
+            total: totalFiles,
+          });
         };
 
-        for (const file of videos) {
-          tally(
-            await processMediaFile(
-              file,
-              () => hasValidCreateDate(file),
-              () => fixDatesInPlace(file),
-              () => hasValidCreateDate(file),
-              output,
-              logOk,
-              logFixed,
-            ),
-          );
-        }
-
-        for (const file of images) {
-          tally(
-            await processMediaFile(
-              file,
-              () => photoEmbeddedFileDatesAlreadyOk(file),
-              () => fixDatesOnPhoto(file),
-              () => photoEmbeddedFileDatesAlreadyOk(file),
-              output,
-              logOk,
-              logFixed,
-            ),
-          );
-        }
-
-        // Audio-only formats: exiftool cannot write embedded dates, so only
-        // filesystem dates can be restored.
-        for (const file of audio) {
-          const baseName = path.basename(file);
-          try {
-            if (await fixFilesystemDatesOnly(file)) {
-              logFixed(`Fixed (filesystem only) · ${baseName}`);
-              fixed++;
-            } else {
-              output.warn(`Failed · ${baseName} · no usable filesystem date`);
-              failed++;
-            }
-          } catch (err) {
-            output.warn(
-              `Failed · ${baseName} · ${
-                err instanceof Error ? err.message : String(err)
-              }`,
-            );
-            failed++;
+        const tally = (
+          file: string,
+          media: 'image' | 'video',
+          result: ProcessResult,
+        ) => {
+          if (result === 'fixed') {
+            fixed += 1;
+            emitFileProgress(file, media, 'done');
+          } else if (result === 'ok') {
+            ok += 1;
+            emitFileProgress(file, media, 'skipped');
+          } else {
+            failed += 1;
+            emitFileProgress(file, media, 'failed');
           }
+        };
+
+        try {
+          for (const file of videos) {
+            tally(
+              file,
+              'video',
+              await processMediaFile(
+                file,
+                () => hasValidCreateDate(file),
+                () => fixDatesInPlace(file),
+                () => hasValidCreateDate(file),
+                output,
+                logOk,
+                logFixed,
+              ),
+            );
+          }
+
+          for (const file of images) {
+            tally(
+              file,
+              'image',
+              await processMediaFile(
+                file,
+                () => photoEmbeddedFileDatesAlreadyOk(file),
+                () => fixDatesOnPhoto(file),
+                () => photoEmbeddedFileDatesAlreadyOk(file),
+                output,
+                logOk,
+                logFixed,
+              ),
+            );
+          }
+
+          // Audio-only formats: exiftool cannot write embedded dates, so only
+          // filesystem dates can be restored.
+          for (const file of audio) {
+            const baseName = path.basename(file);
+            try {
+              if (await fixFilesystemDatesOnly(file)) {
+                logFixed(`Fixed (filesystem only) · ${baseName}`);
+                fixed += 1;
+                emitFileProgress(file, 'image', 'done');
+              } else {
+                output.warn(`Failed · ${baseName} · no usable filesystem date`);
+                failed += 1;
+                emitFileProgress(file, 'image', 'failed');
+              }
+            } catch (err) {
+              output.warn(
+                `Failed · ${baseName} · ${
+                  err instanceof Error ? err.message : String(err)
+                }`,
+              );
+              failed += 1;
+              emitFileProgress(file, 'image', 'failed');
+            }
+          }
+        } finally {
+          output.event({
+            v: 1,
+            kind: 'session',
+            phase: 'end',
+            command: 'fix-dates',
+            layout,
+            outputDir,
+            total: totalFiles,
+            processed: fixed,
+            skipped: ok,
+            failed,
+          });
         }
 
         output.blankLine();
