@@ -20,19 +20,17 @@ const MEDIA_JOB_OPTIONS = [
   {
     value: 'overwrite' as const,
     title: 'Overwrite converted files',
-    description: 'Overwrite files such as .MOV files to .MP4.',
+    description: 'Replace originals in place, such as .MOV → .MP4.',
   },
   {
     value: 'copy' as const,
-    title: 'Copy Bit-for-Bit',
-    description:
-      "Faster and preserves original quality, but won't always upload to Pixel. Writes to a _Copied folder.",
+    title: 'Convert in sibling folder',
+    description: 'Copy new files into a _Copied folder beside the originals.',
   },
   {
     value: 'convert' as const,
-    title: 'Remux to MP4',
-    description:
-      "Transcode files so they are compatible with the Pixel. Use this when videos don't upload using the mode above.",
+    title: 'Remux in sibling folder',
+    description: 'Remux files into a _Remuxed folder beside the originals.',
   },
 ];
 
