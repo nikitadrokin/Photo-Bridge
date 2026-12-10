@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { ActivityRow } from '@/lib/activity-format';
+import { StatRow } from '@/components/activity-stats/card';
 
 interface StatsPanelProps {
   subtitle?: string | null;
@@ -16,8 +17,8 @@ interface StatsPanelProps {
 
 /**
  * Shared layout shell for activity/transfer stat panels.
- * Renders the card wrapper, subtitle header, progress bar, alert rows,
- * and a 4-column grid for whatever StatCard children you pass in.
+ * Renders a subtitle header, optional progress bar / alerts, and a soft
+ * StatRow for whatever StatCard children you pass in.
  */
 const StatsPanel: React.FC<StatsPanelProps> = ({
   subtitle,
@@ -29,20 +30,20 @@ const StatsPanel: React.FC<StatsPanelProps> = ({
   const hasAlerts = alertRows.length > 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-3xl border bg-card/50 p-4">
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <p className="text-xs font-medium text-muted-foreground truncate">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <p className="truncate text-xs font-medium text-muted-foreground">
           {subtitle ?? 'Progress'}
         </p>
         {hasProgress ? (
-          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {progress.done}/{progress.total}
           </span>
         ) : null}
       </div>
 
       {hasProgress ? (
-        <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
             className="h-full bg-primary transition-[width] duration-300 ease-out"
             style={{
@@ -58,7 +59,7 @@ const StatsPanel: React.FC<StatsPanelProps> = ({
       ) : null}
 
       {hasAlerts ? (
-        <div className="max-h-36 overflow-y-auto overscroll-y-none space-y-2 pr-1">
+        <div className="max-h-36 space-y-2 overflow-y-auto overscroll-y-none pr-1">
           {alertRows.map((row) => (
             <div
               key={row.key}
@@ -76,11 +77,7 @@ const StatsPanel: React.FC<StatsPanelProps> = ({
         </div>
       ) : null}
 
-      {children ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-2">
-          {children}
-        </div>
-      ) : null}
+      {children ? <StatRow>{children}</StatRow> : null}
     </div>
   );
 };

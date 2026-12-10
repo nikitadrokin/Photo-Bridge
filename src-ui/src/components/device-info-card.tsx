@@ -1,5 +1,5 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import StatCard, { StatRow } from '@/components/activity-stats/card';
 import type { DeviceInfoState } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -18,34 +18,6 @@ interface DeviceInfoCardProps {
   readonly className?: string;
 }
 
-interface StatTileProps {
-  icon: React.ReactNode;
-  label: string;
-  value: string | undefined;
-  loading: boolean;
-}
-
-function StatTile({ icon, label, value, loading }: StatTileProps) {
-  return (
-    <div className="flex flex-1 flex-col gap-1 rounded-lg border bg-card px-3 py-2.5">
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        {icon}
-        <span className="text-[10px] font-medium uppercase tracking-wider">
-          {label}
-        </span>
-      </div>
-      <p
-        className={cn(
-          'text-lg font-bold tabular-nums leading-none',
-          !value && 'text-muted-foreground/40',
-        )}
-      >
-        {loading ? '–' : (value ?? '–')}
-      </p>
-    </div>
-  );
-}
-
 export function DeviceInfoCard({
   info,
   disabled,
@@ -59,50 +31,55 @@ export function DeviceInfoCard({
 
   const batteryLabel =
     ok && info.batteryPct !== undefined ? `${info.batteryPct}%` : undefined;
+  const free = ok ? info.storageAvail : undefined;
+  const total = ok ? info.storageTotal : undefined;
+
+  const display = (value: string | undefined) =>
+    loading ? '–' : (value ?? '–');
+  const dim = (value: string | undefined) =>
+    loading || !value ? 'text-muted-foreground/45' : undefined;
 
   return (
-    <Card size="sm" className={cn('dark:border', className)}>
-      <CardContent className="flex flex-col gap-3 not-dark:px-0!">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-medium text-muted-foreground">Device</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 px-2.5 text-xs"
-            disabled={disabled || !!busy}
-            onClick={onRefresh}
-          >
-            {busy ? (
-              <IconLoader2 className="size-3 animate-spin" />
-            ) : (
-              <IconRefresh className="size-3" />
-            )}
-            Refresh
-          </Button>
-        </div>
+    <div className={cn('flex flex-col gap-2.5', className)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-muted-foreground">Device</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 gap-1.5 px-2.5 text-xs"
+          disabled={disabled || !!busy}
+          onClick={onRefresh}
+        >
+          {busy ? (
+            <IconLoader2 className="size-3 animate-spin" />
+          ) : (
+            <IconRefresh className="size-3" />
+          )}
+          Refresh
+        </Button>
+      </div>
 
-        <div className="flex gap-2">
-          <StatTile
-            icon={<IconBattery2 className="size-3" />}
-            label="Battery"
-            value={batteryLabel}
-            loading={loading}
-          />
-          <StatTile
-            icon={<IconBox className="size-3" />}
-            label="Free"
-            value={ok ? info.storageAvail : undefined}
-            loading={loading}
-          />
-          <StatTile
-            icon={<IconDatabase className="size-3" />}
-            label="Total"
-            value={ok ? info.storageTotal : undefined}
-            loading={loading}
-          />
-        </div>
-      </CardContent>
-    </Card>
+      <StatRow>
+        <StatCard
+          icon={<IconBattery2 size={13} />}
+          label="Battery"
+          value={display(batteryLabel)}
+          valueClassName={dim(batteryLabel)}
+        />
+        <StatCard
+          icon={<IconBox size={13} />}
+          label="Free"
+          value={display(free)}
+          valueClassName={dim(free)}
+        />
+        <StatCard
+          icon={<IconDatabase size={13} />}
+          label="Total"
+          value={display(total)}
+          valueClassName={dim(total)}
+        />
+      </StatRow>
+    </div>
   );
 }

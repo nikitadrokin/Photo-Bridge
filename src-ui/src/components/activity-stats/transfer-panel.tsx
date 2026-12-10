@@ -111,6 +111,12 @@ const TransferStatsPanel: React.FC = () => {
         ? '—'
         : String(stats.success + stats.failed);
 
+  const idle =
+    !isRunning &&
+    stats.success === 0 &&
+    stats.failed === 0 &&
+    (stats.total == null || stats.total === 0);
+
   return (
     <StatsPanel
       subtitle={subtitle}
@@ -129,6 +135,7 @@ const TransferStatsPanel: React.FC = () => {
         label="Total"
         value={totalDisplay}
         icon={<IconStack2 size={13} />}
+        valueClassName={idle ? 'text-muted-foreground/70' : undefined}
       />
       <StatCard
         label={pushedVsPulledLabel}
@@ -136,10 +143,14 @@ const TransferStatsPanel: React.FC = () => {
         icon={
           <IconCircleCheck
             size={13}
-            className="text-emerald-600 dark:text-emerald-400"
+            className={cn(
+              idle
+                ? 'text-muted-foreground'
+                : 'text-emerald-600 dark:text-emerald-400',
+            )}
           />
         }
-        className="border-emerald-500/15 bg-emerald-500/5"
+        valueClassName={idle ? 'text-muted-foreground/70' : undefined}
       />
       <StatCard
         label="Failed"
@@ -152,10 +163,10 @@ const TransferStatsPanel: React.FC = () => {
             )}
           />
         }
-        className={cn(
+        valueClassName={cn(
           stats.failed > 0
-            ? 'border-destructive/20 bg-destructive/5'
-            : 'opacity-70',
+            ? 'text-destructive'
+            : 'text-muted-foreground/70',
         )}
       />
     </StatsPanel>

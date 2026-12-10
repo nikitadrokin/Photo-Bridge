@@ -4,32 +4,29 @@ import {
   IconPlayerPlay,
   IconX,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { useMediaStore } from '@/stores/media-store';
-import { type CopyWriteMode, usePixel } from '@/hooks/use-pixel';
+import { usePixel } from '@/hooks/use-pixel';
 import { Button } from '@/components/ui/button';
 import { ChoiceCardRadioGroup } from '@/components/ui/choice-card';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
-import Code from './ui/inline-code';
+import { cn } from '@/lib/utils';
 
-/** Primary pipeline: transcode for Pixel vs copy/rename for upload. */
-export type MediaJobMode = 'convert' | 'copy';
+/**
+ * Convert-page pipeline: overwrite in place, sibling copy, or remux.
+ */
+export type MediaJobMode = 'overwrite' | 'copy' | 'convert';
 
 const MEDIA_JOB_OPTIONS = [
+  {
+    value: 'overwrite' as const,
+    title: 'Overwrite converted files',
+    description: 'Overwrite files such as .MOV files to .MP4.',
+  },
   {
     value: 'copy' as const,
     title: 'Copy Bit-for-Bit',
     description:
-      "Faster and preserves original quality, but won't always upload to Pixel.",
+      "Faster and preserves original quality, but won't always upload to Pixel. Writes to a _Copied folder.",
   },
   {
     value: 'convert' as const,
@@ -50,23 +47,39 @@ const ConvertFiles: React.FC<ConvertFilesProps> = ({
 }) => {
   const { selectedPaths, clearSelection } = useMediaStore();
   const pixel = usePixel();
-  const [writeMode, setWriteMode] = useState<CopyWriteMode>('copy-directory');
-  const editInPlace = writeMode === 'overwrite';
+
+  const hasCompletedJob = useMemo(() => {
+    if (pixel.isRunning) return false;
+    for (let i = pixel.activityEvents.length - 1; i >= 0; i -= 1) {
+      const event = pixel.activityEvents[i];
+      if (
+        event.kind === 'session' &&
+        event.phase === 'end' &&
+        (event.command === 'convert' || event.command === 'copy')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [pixel.activityEvents, pixel.isRunning]);
+
+  /** Mode is chosen before start; lock it for the run and until X clears the session. */
+  const modeLocked = pixel.isRunning || hasCompletedJob;
 
   return (
     <>
       {/* Selected files bar */}
       <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 shrink-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
             <IconFile size={16} className="text-primary" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium truncate">
+            <p className="truncate text-sm font-medium">
               {selectedPaths.length} item
               {selectedPaths.length !== 1 ? 's' : ''} selected
             </p>
-            <p className="text-xs text-muted-foreground truncate">
+            <p className="truncate text-xs text-muted-foreground">
               {selectedPaths[0]?.split('/').pop()}
               {selectedPaths.length > 1
                 ? ` and ${selectedPaths.length - 1} more`
@@ -77,9 +90,13 @@ const ConvertFiles: React.FC<ConvertFilesProps> = ({
         <Button
           variant="ghost"
           size="sm"
-          onClick={clearSelection}
-          className="text-muted-foreground hover:text-destructive shrink-0 h-8 w-8 p-0"
+          onClick={() => {
+            clearSelection();
+            pixel.clearLogs();
+          }}
+          className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
           aria-label="Clear selection"
+          disabled={pixel.isRunning}
         >
           <IconX size={16} />
         </Button>
@@ -90,56 +107,31 @@ const ConvertFiles: React.FC<ConvertFilesProps> = ({
         value={mediaJob}
         onValueChange={setMediaJob}
         options={MEDIA_JOB_OPTIONS}
-        disabled={pixel.isRunning}
         name="media-job"
+        disabled={modeLocked}
+        className={cn(modeLocked && 'pointer-events-none opacity-50')}
       />
-
-      {mediaJob === 'copy' && (
-        <FieldSet className="max-w-full gap-3">
-          <FieldLegend variant="label">Write mode</FieldLegend>
-          <FieldLabel htmlFor="copy-overwrite-original" className="w-full">
-            <Field orientation="horizontal">
-              <FieldContent>
-                <FieldTitle>Overwrite converted files</FieldTitle>
-                <FieldDescription>
-                  {editInPlace ? (
-                    'Overwrite files such as .MOV files to .MP4.'
-                  ) : (
-                    <>
-                      Preserve files by writing to a{' '}
-                      <Code variant="muted">_Copied</Code> folder.
-                    </>
-                  )}
-                </FieldDescription>
-              </FieldContent>
-              <Switch
-                id="copy-overwrite-original"
-                checked={editInPlace}
-                onCheckedChange={(checked) =>
-                  setWriteMode(checked ? 'overwrite' : 'copy-directory')
-                }
-                disabled={pixel.isRunning}
-              />
-            </Field>
-          </FieldLabel>
-        </FieldSet>
-      )}
 
       <Button
         type="button"
         title={
           mediaJob === 'convert'
             ? 'Make compatible with Pixel'
-            : 'Copy/rename for Pixel upload'
+            : mediaJob === 'overwrite'
+              ? 'Overwrite in place for Pixel upload'
+              : 'Copy/rename for Pixel upload'
         }
         onClick={() => {
           if (mediaJob === 'convert') {
             return pixel.convert(selectedPaths);
           }
-          return pixel.copy(selectedPaths, { writeMode });
+          return pixel.copy(selectedPaths, {
+            writeMode:
+              mediaJob === 'overwrite' ? 'overwrite' : 'copy-directory',
+          });
         }}
-        disabled={pixel.isRunning}
-        className="w-fit gap-2"
+        disabled={modeLocked}
+        className={cn('w-fit gap-2', modeLocked && 'opacity-70')}
       >
         {pixel.isRunning ? (
           <IconLoader2 size={18} className="animate-spin" />

@@ -70,7 +70,6 @@ const SplitStatsPanel: React.FC = () => {
                 className="text-emerald-600 dark:text-emerald-400"
               />
             }
-            className="border-emerald-500/15"
           />
           <StatCard
             label="Failed"
@@ -81,9 +80,8 @@ const SplitStatsPanel: React.FC = () => {
                 className="text-destructive"
               />
             }
-            className={cn(
-              stats.failed === 0 && 'opacity-70',
-              stats.failed > 0 && 'border-destructive/20 bg-destructive/5',
+            valueClassName={cn(
+              stats.failed > 0 ? 'text-destructive' : 'text-muted-foreground',
             )}
           />
         </>
