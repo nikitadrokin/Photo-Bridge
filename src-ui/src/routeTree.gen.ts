@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TransferMediaRouteImport } from './routes/transfer-media'
 import { Route as SplitRouteImport } from './routes/split'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SendToPixelRouteImport } from './routes/send-to-pixel'
 import { Route as ManageDeviceRouteImport } from './routes/manage-device'
 import { Route as FixDatesRouteImport } from './routes/fix-dates'
 import { Route as ConvertRouteImport } from './routes/convert'
@@ -31,6 +32,11 @@ const SplitRoute = SplitRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SendToPixelRoute = SendToPixelRouteImport.update({
+  id: '/send-to-pixel',
+  path: '/send-to-pixel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManageDeviceRoute = ManageDeviceRouteImport.update({
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/convert': typeof ConvertRoute
   '/fix-dates': typeof FixDatesRoute
   '/manage-device': typeof ManageDeviceRoute
+  '/send-to-pixel': typeof SendToPixelRoute
   '/settings': typeof SettingsRoute
   '/split': typeof SplitRoute
   '/transfer-media': typeof TransferMediaRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/convert': typeof ConvertRoute
   '/fix-dates': typeof FixDatesRoute
   '/manage-device': typeof ManageDeviceRoute
+  '/send-to-pixel': typeof SendToPixelRoute
   '/settings': typeof SettingsRoute
   '/split': typeof SplitRoute
   '/transfer-media': typeof TransferMediaRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/convert': typeof ConvertRoute
   '/fix-dates': typeof FixDatesRoute
   '/manage-device': typeof ManageDeviceRoute
+  '/send-to-pixel': typeof SendToPixelRoute
   '/settings': typeof SettingsRoute
   '/split': typeof SplitRoute
   '/transfer-media': typeof TransferMediaRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/convert'
     | '/fix-dates'
     | '/manage-device'
+    | '/send-to-pixel'
     | '/settings'
     | '/split'
     | '/transfer-media'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/convert'
     | '/fix-dates'
     | '/manage-device'
+    | '/send-to-pixel'
     | '/settings'
     | '/split'
     | '/transfer-media'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/convert'
     | '/fix-dates'
     | '/manage-device'
+    | '/send-to-pixel'
     | '/settings'
     | '/split'
     | '/transfer-media'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   ConvertRoute: typeof ConvertRoute
   FixDatesRoute: typeof FixDatesRoute
   ManageDeviceRoute: typeof ManageDeviceRoute
+  SendToPixelRoute: typeof SendToPixelRoute
   SettingsRoute: typeof SettingsRoute
   SplitRoute: typeof SplitRoute
   TransferMediaRoute: typeof TransferMediaRoute
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/send-to-pixel': {
+      id: '/send-to-pixel'
+      path: '/send-to-pixel'
+      fullPath: '/send-to-pixel'
+      preLoaderRoute: typeof SendToPixelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage-device': {
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConvertRoute: ConvertRoute,
   FixDatesRoute: FixDatesRoute,
   ManageDeviceRoute: ManageDeviceRoute,
+  SendToPixelRoute: SendToPixelRoute,
   SettingsRoute: SettingsRoute,
   SplitRoute: SplitRoute,
   TransferMediaRoute: TransferMediaRoute,

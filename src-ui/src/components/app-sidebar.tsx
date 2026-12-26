@@ -14,6 +14,7 @@ import {
   IconMovie,
   IconPhoto,
   IconRefresh,
+  IconSend,
   IconSettings,
 } from '@tabler/icons-react';
 import {
@@ -85,6 +86,12 @@ const mediaRoutes = [
 ] as const;
 
 const deviceRoutes = [
+  {
+    to: '/send-to-pixel',
+    label: 'Send to Pixel',
+    icon: IconSend,
+    tooltip: 'Preprocess a folder in place and push it to Pixel',
+  },
   {
     to: '/transfer-media',
     label: 'Transfer Media',

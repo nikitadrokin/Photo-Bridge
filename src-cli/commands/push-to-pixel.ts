@@ -9,6 +9,9 @@ import type { EventV1 } from '../../types/protocol.js';
 
 const TARGET_DIR = '/sdcard/DCIM/Camera';
 
+/** File names that are never transferred to the device. */
+const NEVER_TRANSFER = ['.DS_Store'];
+
 /** One local file to push and its path relative to the device target directory. */
 interface PushJob {
   absolutePath: string;
@@ -36,7 +39,9 @@ async function collectPushJobs(paths: Array<string>): Promise<Array<PushJob>> {
     }
   }
 
-  return jobs;
+  return jobs.filter(
+    (job) => !NEVER_TRANSFER.includes(path.basename(job.absolutePath)),
+  );
 }
 
 async function collectFilesRecursively(dir: string): Promise<Array<string>> {

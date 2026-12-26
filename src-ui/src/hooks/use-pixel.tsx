@@ -363,7 +363,10 @@ function usePixelProviderValue() {
 
   /** Push already-chosen local paths to the Pixel camera folder. */
   const pushPaths = useCallback(
-    async (paths: readonly string[]) => {
+    async (
+      paths: readonly string[],
+      options: { onFinish?: (code: number) => void } = {},
+    ) => {
       if (!isConnected || paths.length === 0) return;
       clearLogs();
       clearTransferInterrupted();
@@ -376,9 +379,10 @@ function usePixelProviderValue() {
         pushSources: [...paths],
       });
       await execute(['push-to-pixel', '--jsonl', ...paths], {
-        onFinish: () => {
+        onFinish: (code) => {
           setActiveOperation(null);
           void refreshDeviceInfo();
+          options.onFinish?.(code);
         },
       });
     },
@@ -627,7 +631,10 @@ function usePixelProviderValue() {
   const copy = useCallback(
     async (
       paths: Array<string>,
-      options: { writeMode?: CopyWriteMode } = {},
+      options: {
+        writeMode?: CopyWriteMode;
+        onFinish?: (code: number) => void;
+      } = {},
     ) => {
       if (paths.length === 0) return;
       setActiveOperation('copy');
@@ -636,7 +643,10 @@ function usePixelProviderValue() {
         args.push('--overwrite-original');
       }
       await execute(args, {
-        onFinish: () => setActiveOperation(null),
+        onFinish: (code) => {
+          setActiveOperation(null);
+          options.onFinish?.(code);
+        },
       });
     },
     [execute],
